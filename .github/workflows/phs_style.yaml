@@ -2,6 +2,12 @@
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
 on:
   workflow_call:
+    inputs:
+      style:
+        required: false
+        type: string
+        default: styler
+        description: "Code formatter to use: styler or air"
     secrets:
       PHS_ACTIONS_TOKEN:
         required: false
@@ -16,8 +22,6 @@ jobs:
   phs_style:
     name: "Automatically style the code"
     runs-on: ubuntu-latest
-    container:
-      image: rocker/tidyverse:latest
 
     permissions:
       contents: write
@@ -32,8 +36,11 @@ jobs:
         with:
           egress-policy: audit
 
-      - name: Mark workspace as safe for Git
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Validate formatter
+        if: inputs.style != 'styler' && inputs.style != 'air'
+        run: |
+          echo "::error::Invalid style input. Expected styler or air."
+          exit 1
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,17 +50,78 @@ jobs:
           token: ${{ secrets.PHS_ACTIONS_TOKEN || github.token }}
           persist-credentials: true
 
-      - name: Install dependencies
+      - name: Install posit-dev/air
+        if: inputs.style == 'air'
+        uses: posit-dev/setup-air@63e80dedb6d275c94a3841e15e5ff8691e1ab237 # v1.0.0
+        with:
+          # Update this pin to 1.0.0 when Air v1 is released.
+          version: "0.13.0"
+
+      - name: Ensure air.toml exists without replacing project configuration
+        if: inputs.style == 'air'
+        run: |
+          if [ ! -f air.toml ]; then
+            cat > air.toml <<'EOF'
+          [format]
+          line-ending = "lf"
+          EOF
+          fi
+
+      - name: Add air.toml to .Rbuildignore
+        if: inputs.style == 'air'
+        run: |
+          touch .Rbuildignore
+          grep -qxF '^air\.toml$' .Rbuildignore || printf '%s\n' '^air\.toml$' >> .Rbuildignore
+
+      - name: Format using air
+        if: inputs.style == 'air'
+        run: air format .
+
+      - name: Detect changed R Markdown files
+        if: inputs.style == 'air'
+        id: changed_rmd
+        shell: bash
+        run: |
+          # On non-PR runs, style all R Markdown files to catch drift.
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "rmd_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+          CHANGED_RMD="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA" -- | grep -Ei '\.(rmd|rmarkdown)$' || true)"
+
+          if [ -n "$CHANGED_RMD" ]; then
+            echo "rmd_changed=true" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "$CHANGED_RMD"
+          else
+            echo "rmd_changed=false" >> "$GITHUB_OUTPUT"
+            echo "No changed R Markdown files detected; skipping Styler."
+          fi
+
+      - name: Setup R
+        if: inputs.style == 'styler' || steps.changed_rmd.outputs.rmd_changed == 'true'
+        uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          use-public-rspm: true
+
+      - name: Install Styler dependencies
+        if: inputs.style == 'styler' || steps.changed_rmd.outputs.rmd_changed == 'true'
         uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
-          extra-packages: any::styler
+          extra-packages: |
+            any::styler
+            any::knitr
           needs: check
 
-      - name: Enable styler cache
+      - name: Enable Styler cache
+        if: inputs.style == 'styler' || steps.changed_rmd.outputs.rmd_changed == 'true'
         run: styler::cache_activate()
         shell: Rscript {0}
 
-      - name: Determine cache location
+      - name: Determine Styler cache location
+        if: inputs.style == 'styler' || steps.changed_rmd.outputs.rmd_changed == 'true'
         id: styler-location
         run: |
           cat(
@@ -66,17 +134,23 @@ jobs:
           )
         shell: Rscript {0}
 
-      - name: Cache styler
+      - name: Cache Styler results
+        if: inputs.style == 'styler' || steps.changed_rmd.outputs.rmd_changed == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.styler-location.outputs.location }}
-          key: ${{ runner.os }}-styler-${{ github.sha }}
+          key: ${{ runner.os }}-styler-${{ inputs.style == 'styler' && github.sha || hashFiles('**/*.Rmd', '**/*.rmd', '**/*.Rmarkdown', '**/*.rmarkdown') }}
           restore-keys: |
             ${{ runner.os }}-styler-
-            ${{ runner.os }}-
 
-      - name: Style code
-        run: styler::style_pkg()
+      - name: Format using Styler
+        if: inputs.style == 'styler' || steps.changed_rmd.outputs.rmd_changed == 'true'
+        run: |
+          if (tolower("${{ inputs.style }}") == "air") {
+            styler::style_dir(filetype = c("Rmd", "Rmarkdown"))
+          } else {
+            styler::style_dir()
+          }
         shell: Rscript {0}
 
       - name: Commit and push changes
@@ -92,6 +166,7 @@ jobs:
         if: ${{ steps.commit_step_style.outputs.changes_detected == 'true' && steps.commit_step_style.outcome == 'failure' }}
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
+          token: ${{ secrets.PHS_ACTIONS_TOKEN || github.token }}
           commit-message: "Style code (GHA)"
           branch: auto-style-code
           delete-branch: true
