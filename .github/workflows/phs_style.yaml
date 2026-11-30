@@ -146,7 +146,7 @@ jobs:
       - name: Format using Styler
         if: inputs.style == 'styler' || steps.changed_rmd.outputs.rmd_changed == 'true'
         run: |
-          if ("${{ inputs.style }}" == "air") {
+          if (tolower("${{ inputs.style }}") == "air") {
             styler::style_dir(filetype = c("Rmd", "Rmarkdown"))
           } else {
             styler::style_dir()
