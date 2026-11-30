@@ -37,6 +37,7 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       LINTR_ERROR_ON_LINT: ${{ inputs.error_on_lint && 'true' || 'false' }}
+      RENV_CONFIG_AUTOLOADER_ENABLED: "false"
 
     steps:
       - name: Harden runner
