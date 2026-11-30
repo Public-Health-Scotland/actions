@@ -16,6 +16,11 @@ on:
         required: false
         type: boolean
         default: false
+      package:
+        description: "Whether the repository is an R package"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -52,6 +57,7 @@ jobs:
       - name: Set up R dependencies
         uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
+          packages: ${{ inputs.package && 'deps::., local::., any::sessioninfo' || 'any::sessioninfo' }}
           extra-packages: |
             any::gh
             any::lintr
@@ -62,6 +68,11 @@ jobs:
       - name: Lint package
         shell: Rscript {0}
         run: |
+          lint <- if (${{ inputs.package && 'TRUE' || 'FALSE' }}) {
+            lintr::lint_package
+          } else {
+            lintr::lint_dir
+          }
           if (
             isTRUE(${{ inputs.changed_files_only && 'TRUE' || 'FALSE' }}) &&
             identical("${{ github.event_name }}", "pull_request")
@@ -83,7 +94,7 @@ jobs:
               setdiff(package_files, changed_files)
             )
 
-            lintr::lint_package(exclusions = exclusions)
+            lint(exclusions = exclusions)
           } else {
-            lintr::lint_package()
+            lint()
           }
