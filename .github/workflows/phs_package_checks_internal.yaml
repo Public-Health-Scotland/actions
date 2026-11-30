@@ -28,6 +28,12 @@ on:
         type: boolean
         default: false
         description: "Fail the lint job when lint issues are found"
+      style:
+        required: false
+        type: string
+        default: styler
+        description: "Code formatter to use: styler or air"
+        
     secrets:
       PHS_ACTIONS_TOKEN:
         required: false
@@ -65,6 +71,8 @@ jobs:
   Style:
     needs: [init]
     uses: $/.github/workflows/phs_style.yaml
+    with:
+      style: ${{ inputs.style }}
     permissions:
       contents: write
       pull-requests: write
