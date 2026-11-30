@@ -62,7 +62,6 @@ jobs:
             any::gh
             any::lintr
             any::cyclocomp
-            local::.
           needs: check
 
       - name: Lint package
