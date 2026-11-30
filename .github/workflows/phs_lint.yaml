@@ -64,7 +64,7 @@ jobs:
             any::cyclocomp
           needs: check
 
-      - name: Lint package
+      - name: Lint R code
         shell: Rscript {0}
         run: |
           lint <- if (${{ inputs.package && 'TRUE' || 'FALSE' }}) {
