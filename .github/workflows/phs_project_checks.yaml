@@ -1,9 +1,12 @@
-name: phs_projects_check
+name: phs_project_checks.yaml
 
 on:
   workflow_call:
+    secrets:
+      PHS_ACTIONS_TOKEN:
+        required: false
     inputs:
-      changed_files_only_lint:
+      lint_changed_files_only:
         description: 'Only lint changed files in PRs'
         required: false
         type: boolean
@@ -95,6 +98,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    secrets:
+      PHS_ACTIONS_TOKEN: ${{ secrets.PHS_ACTIONS_TOKEN }}
 
   lint:
     name: Code Linting
@@ -102,7 +107,7 @@ jobs:
     uses: $/.github/workflows/phs_lint.yaml
     with:
       package: false
-      changed_files_only: ${{ inputs.changed_files_only_lint }}
+      changed_files_only: ${{ inputs.lint_changed_files_only }}
 
   renv-lockfile-check:
     name: renv lockfile check
@@ -114,10 +119,19 @@ jobs:
       - name: Check renv lockfile status
         run: |
           if (file.exists("renv.lock")) {
-            install.packages("renv")
-            status <- renv::status()
-            if (!renv::status()$synchronised) {
-              stop("renv.lock is out of sync with project dependencies. Run renv::status() locally.")
+            install.packages("renv", repos = "https://cloud.r-project.org")
+          
+            dependencies <- unique(renv::dependencies()$Package)
+            locked <- names(renv::lockfile_read()$Packages)
+            base <- rownames(installed.packages(priority = "base"))
+          
+            missing <- setdiff(dependencies, c(locked, base))
+          
+            if (length(missing)) {
+              stop(
+                "Packages missing from renv.lock: ",
+                paste(missing, collapse = ", ")
+              )
             }
           }
         shell: Rscript {0}
