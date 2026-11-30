@@ -35,8 +35,9 @@ jobs:
       matrix:
         r:
           - release # current CRAN release
-          - "4.4.2" # Posit Workbench baseline
-          - "4.5.1" # Posit Workbench baseline
+          - "4.6.1" # Posit Workbench baseline
+          - "4.5.3" # Posit Workbench baseline
+          - "4.4.3" # Posit Workbench baseline
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
