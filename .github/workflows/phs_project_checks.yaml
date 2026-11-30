@@ -46,19 +46,43 @@ jobs:
       - name: Mark workspace as safe for Git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      - name: Install knitr
+        run: |
+         install.packages("knitr")
+        shell: Rscript {0}
+
       - name: Parse R and Quarto script syntax
         run: |
-          scripts <- list.files(pattern = "\\.([Rr]|[Rr]md|[Qq]md)$", recursive = TRUE)
+          scripts <- grep(
+            "\\.(r|rmd|rmarkdown|qmd)$",
+            system2("git", "ls-files", stdout = TRUE),
+            ignore.case = TRUE,
+            value = TRUE
+          )
+          
           errors <- FALSE
+          
           for (s in scripts) {
             tryCatch(
-              parse(file = s),
+              {
+                if (tolower(tools::file_ext(s)) == "r") {
+                  parse(file = s)
+                } else {
+                  parse(file = knitr::purl(
+                    s,
+                    output = tempfile(fileext = ".R"),
+                    documentation = 0,
+                    quiet = TRUE
+                  ))
+                }
+              },
               error = function(e) {
-                cat(sprintf("::error file=%s::Syntax parsing error: %s\n", s, e$message))
+                cat(sprintf("::error file=%s::%s\n", s, e$message))
                 errors <<- TRUE
               }
             )
           }
+          
           if (errors) stop("Syntax errors detected in project scripts.")
         shell: Rscript {0}
         
