@@ -8,6 +8,11 @@ on:
         required: false
         type: boolean
         default: true
+      style:
+        required: false
+        type: string
+        default: air
+        description: "Code formatter to use: styler or air"
 
 permissions:
   contents: read
@@ -38,7 +43,7 @@ jobs:
           token: ${{ secrets.PHS_ACTIONS_TOKEN || github.token }}
           persist-credentials: false
        
-       - name: Mark workspace as safe for Git
+      - name: Mark workspace as safe for Git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Parse R and Quarto script syntax
@@ -61,6 +66,8 @@ jobs:
     name: Code Style
     needs: syntax-validation
     uses: $/.github/workflows/phs_style.yaml
+    with:
+      style: ${{ inputs.style }}
     permissions:
       contents: write
       pull-requests: write
