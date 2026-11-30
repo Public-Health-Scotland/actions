@@ -7,15 +7,20 @@ on:
         required: false
     inputs:
       lint_changed_files_only:
-        description: 'Only lint changed files in PRs'
+        description: "Only lint changed files in PRs"
         required: false
         type: boolean
         default: true
+      lint_error_on_lint:
+        description: "Fail the lint job when lint issues are found"
+        required: false
+        type: boolean
+        default: false
       style:
+        description: "Code formatter to use: styler or air"
         required: false
         type: string
         default: air
-        description: "Code formatter to use: styler or air"
 
 permissions:
   contents: read
@@ -112,6 +117,7 @@ jobs:
     with:
       package: false
       changed_files_only: ${{ inputs.lint_changed_files_only }}
+      error_on_lint: ${{ inputs.lint_error_on_lint }}
 
   renv-lockfile-check:
     name: renv lockfile check
