@@ -101,6 +101,7 @@ jobs:
     needs: style
     uses: $/.github/workflows/phs_lint.yaml
     with:
+      package: false
       changed_files_only: ${{ inputs.changed_files_only_lint }}
 
   renv-lockfile-check:
