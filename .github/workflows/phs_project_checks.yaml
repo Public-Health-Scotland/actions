@@ -25,6 +25,9 @@ concurrency:
   group: ${{ format('phs-project-checks-{0}-{1}', github.repository, github.event.pull_request.number || github.ref) }}
   cancel-in-progress: true
 
+env:
+  RENV_CONFIG_AUTOLOADER_ENABLED: "false"
+
 jobs:
   syntax-validation:
     name: Syntax Validation
@@ -116,6 +119,16 @@ jobs:
     container:
       image: rocker/r-ver:latest
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          
       - name: Check renv lockfile status
         run: |
           if (file.exists("renv.lock")) {
