@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   phs_style:
-    name: "Automatically style the code using ${{ inputs.style }}"
+    name: "Automatically style the code"
     runs-on: ubuntu-latest
 
     permissions:
