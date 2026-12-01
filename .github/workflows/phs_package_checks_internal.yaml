@@ -7,9 +7,9 @@ on:
         required: false
         type: boolean
         default: false
-        description: "Limit concurrent jobs in general and specifically limit R-CMD-check to 3 in parallel (default: false)"
+        description: "Use shared concurrency groups across runs for R CMD check and coverage jobs; does not cap matrix parallelism"
       run_tests:
-        description: 'Run unit tests and trigger code coverage'
+        description: "Enable unit tests in R CMD check and run the coverage workflow; examples remain disabled"
         required: false
         type: boolean
         default: false
@@ -17,28 +17,30 @@ on:
         required: false
         type: boolean
         default: false
-        description: "Lint the package using lintr"
+        description: "Run lintr on pull requests"
       lint_changed_files_only:
         required: false
         type: boolean
         default: true
-        description: "By default, only files changed in the PR will be linted; if you want to lint all files, set this to false"
+        description: "Restrict linting on pull requests to changed files; false lints all eligible files"
       lint_error_on_lint:
         required: false
         type: boolean
         default: false
-        description: "Fail the lint job when lint issues are found"
+        description: "Fail the lint job if lint issues are found; false reports issues without failing for lint findings"
       style:
         required: false
         type: string
         default: styler
-        description: "Code formatter to use: styler or air"
+        description: "Use styler or air to format R code; Air still uses Styler for R Markdown when needed"
         
     secrets:
       PHS_ACTIONS_TOKEN:
         required: false
+        description: "Token for dependency access and automated commits or pull requests; defaults to the GitHub token"
       CODECOV_TOKEN:
         required: false
+        description: "Token for uploading test coverage to Codecov; supply it when authentication is required"
 
 concurrency:
   group: ${{ format('phs-package-checks-{0}-{1}', github.repository, github.event.pull_request.number || github.ref) }}

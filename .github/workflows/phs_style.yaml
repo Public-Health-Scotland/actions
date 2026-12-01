@@ -7,10 +7,11 @@ on:
         required: false
         type: string
         default: styler
-        description: "Code formatter to use: styler or air"
+        description: "Use styler or air to format R code; Air still uses Styler for R Markdown when needed"
     secrets:
       PHS_ACTIONS_TOKEN:
         required: false
+        description: "Token for dependency access and automated commits or pull requests; defaults to the GitHub token"
 
 name: phs_style.yaml
 

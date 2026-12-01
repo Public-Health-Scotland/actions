@@ -5,6 +5,7 @@ on:
     secrets:
       PHS_ACTIONS_TOKEN:
         required: false
+        description: "Token for dependency access and automated commits or pull requests; defaults to the GitHub token"
 
 name: phs_build_readme.yaml
 
