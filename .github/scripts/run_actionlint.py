@@ -24,8 +24,8 @@ def main() -> int:
                 text,
             )
             path.write_text(text, encoding="utf-8")
-        return subprocess.run(  # noqa: S603, S607
-            ["actionlint", "-color"], cwd=root, check=False
+        return subprocess.run(  # noqa: S603
+            ["actionlint", "-color"], cwd=root, check=False  # noqa: S607
         ).returncode
 
 
