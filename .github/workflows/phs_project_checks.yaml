@@ -27,7 +27,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ${{ format('phs-project-checks-{0}-{1}', github.repository, github.event.pull_request.number || github.ref) }}
+  group: phs-project-checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -37,43 +37,47 @@ jobs:
   syntax-validation:
     name: Syntax Validation
     runs-on: ubuntu-latest
-    container:
-      image: rocker/r-ver:latest
-      
+
     steps:
-      - name: Harden the runner (Audit all outbound calls)
+      - name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
-          
-      - name: Install system dependencies
-        run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
-          token: ${{ secrets.PHS_ACTIONS_TOKEN || github.token }}
           persist-credentials: false
 
-      - name: Mark workspace as safe for Git
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Setup R
+        uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          use-public-rspm: true
 
-      - name: Parse R and Quarto script syntax
+      - name: Install validation dependencies
+        uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          packages: |
+            any::knitr
+            any::renv
+            any::yaml
+          dependencies: '"hard"'
+          cache-version: project-validation-1
+          install-pandoc: false
+          install-quarto: false
+
+      - name: Parse R, R Markdown and Quarto script syntax
+        shell: Rscript {0}
         run: |
-          install.packages("knitr", repos = "https://cloud.r-project.org")
           scripts <- grep(
             "\\.(r|rmd|rmarkdown|qmd)$",
             system2("git", "ls-files", stdout = TRUE),
             ignore.case = TRUE,
             value = TRUE
           )
-          
+
           errors <- FALSE
-          
+
           for (s in scripts) {
             tryCatch(
               {
@@ -94,10 +98,28 @@ jobs:
               }
             )
           }
-          
+
           if (errors) stop("Syntax errors detected in project scripts.")
+
+      - name: Check renv lockfile status
+        if: hashFiles('renv.lock') != ''
         shell: Rscript {0}
-        
+        run: |
+          dependencies <- unique(
+            renv::dependencies(errors = "fatal")$Package
+          )
+          locked <- names(renv::lockfile_read()$Packages)
+          base <- rownames(installed.packages(priority = "base"))
+
+          missing <- setdiff(dependencies, c(locked, base))
+
+          if (length(missing)) {
+            stop(
+              "Packages missing from renv.lock: ",
+              paste(missing, collapse = ", ")
+            )
+          }
+
   style:
     name: Code Style
     needs: syntax-validation
@@ -118,40 +140,3 @@ jobs:
       package: false
       changed_files_only: ${{ inputs.lint_changed_files_only }}
       error_on_lint: ${{ inputs.lint_error_on_lint }}
-
-  renv-lockfile-check:
-    name: renv lockfile check
-    needs: syntax-validation
-    runs-on: ubuntu-latest
-    container:
-      image: rocker/r-ver:latest
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
-        with:
-          egress-policy: audit
-
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          
-      - name: Check renv lockfile status
-        run: |
-          if (file.exists("renv.lock")) {
-            install.packages(c("renv", "yaml"), repos = "https://cloud.r-project.org")
-          
-            dependencies <- unique(renv::dependencies()$Package)
-            locked <- names(renv::lockfile_read()$Packages)
-            base <- rownames(installed.packages(priority = "base"))
-          
-            missing <- setdiff(dependencies, c(locked, base))
-          
-            if (length(missing)) {
-              stop(
-                "Packages missing from renv.lock: ",
-                paste(missing, collapse = ", ")
-              )
-            }
-          }
-        shell: Rscript {0}
