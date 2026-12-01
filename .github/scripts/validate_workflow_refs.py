@@ -21,7 +21,7 @@ def validate_workflow_references():
                 # Check for workflow_call references
                 if workflow.get("jobs"):
                     for job_id, job in workflow["jobs"].items():
-                        if job.get("uses") and job["uses"].startswith("./"):
+                        if job.get("uses") and job["uses"].startswith(("./", "$/")):
                             # Extract the referenced workflow
                             referenced_workflow = job["uses"].split("/")[-1]
                             if referenced_workflow not in workflow_names:
