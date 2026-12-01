@@ -33,7 +33,9 @@ class WorkflowReferenceTests(unittest.TestCase):
 
     def test_missing_reference(self):
         self.write_caller("$/.github/workflows/missing.yaml")
-        self.assertIn("invalid workflow reference", validate_workflow_references(self.root)[0])
+        self.assertIn(
+            "invalid workflow reference", validate_workflow_references(self.root)[0]
+        )
 
     def test_wrong_directory(self):
         self.write_caller("./target.yaml")
@@ -44,7 +46,9 @@ class WorkflowReferenceTests(unittest.TestCase):
         self.assertTrue(validate_workflow_references(self.root))
 
     def test_invalid_job(self):
-        (self.workflows / "broken.yaml").write_text("jobs: {test: null}", encoding="utf-8")
+        (self.workflows / "broken.yaml").write_text(
+            "jobs: {test: null}", encoding="utf-8"
+        )
         self.assertTrue(validate_workflow_references(self.root))
 
 

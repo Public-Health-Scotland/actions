@@ -9,8 +9,7 @@ def validate_workflow_references(root: Path) -> list[str]:
     workflows = root / ".github" / "workflows"
     for path in sorted(workflows.glob("*.y*ml")):
         try:
-            # BaseLoader preserves the YAML key 'on' as a string.
-            workflow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+            workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
         except yaml.YAMLError as error:
             errors.append(f"{path.name}: {error}")
             continue
@@ -33,7 +32,9 @@ def validate_workflow_references(root: Path) -> list[str]:
                 continue
             target = root / uses[2:]
             if target.parent != workflows or not target.is_file():
-                errors.append(f"{path.name}: {job_id}: invalid workflow reference {uses}")
+                errors.append(
+                    f"{path.name}: {job_id}: invalid workflow reference {uses}"
+                )
 
     return errors
 
