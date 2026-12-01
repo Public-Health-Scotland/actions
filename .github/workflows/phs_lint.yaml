@@ -31,9 +31,6 @@ jobs:
     name: Lint R code
     runs-on: ubuntu-latest
 
-    container:
-      image: rocker/tidyverse:latest
-
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       LINTR_ERROR_ON_LINT: ${{ inputs.error_on_lint && 'true' || 'false' }}
@@ -45,15 +42,15 @@ jobs:
         with:
           egress-policy: audit
 
-      - name: Install system dependencies
-        run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git
-
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Setup R
+        uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          use-public-rspm: true
 
       - name: Set up R dependencies
         uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
@@ -63,18 +60,34 @@ jobs:
             any::gh
             any::lintr
             any::cyclocomp
+            any::purrr
+            any::lifecycle
           needs: check
+          dependencies: ${{ inputs.package && '"all"' || '"hard"' }}
+          cache: always
+          cache-version: ${{ inputs.package && 'lint-package-1' || 'lint-project-1' }}
+          install-pandoc: ${{ inputs.package && 'auto' || 'false' }}
+          install-quarto: ${{ inputs.package && 'auto' || 'false' }}
 
       - name: Lint R code
         shell: Rscript {0}
         run: |
-          lint <- if (${{ inputs.package && 'TRUE' || 'FALSE' }}) {
+          package <- ${{ inputs.package && 'TRUE' || 'FALSE' }}
+
+          lint <- if (package) {
             lintr::lint_package
           } else {
             lintr::lint_dir
           }
+
+          exclusions <- if (package) {
+            list("R/RcppExports.R")
+          } else {
+            list("renv", "packrat")
+          }
+
           if (
-            isTRUE(${{ inputs.changed_files_only && 'TRUE' || 'FALSE' }}) &&
+            ${{ inputs.changed_files_only && 'TRUE' || 'FALSE' }} &&
             identical("${{ github.event_name }}", "pull_request")
           ) {
             files <- gh::gh(
@@ -84,17 +97,16 @@ jobs:
 
             changed_files <- purrr::map_chr(files, "filename")
 
-            package_files <- list.files(
+            all_files <- list.files(
               recursive = TRUE,
               all.files = TRUE,
               no.. = TRUE
             )
 
-            exclusions <- as.list(
-              setdiff(package_files, changed_files)
+            exclusions <- c(
+              exclusions,
+              as.list(setdiff(all_files, changed_files))
             )
-
-            lint(exclusions = exclusions)
-          } else {
-            lint()
           }
+
+          lint(exclusions = exclusions)
