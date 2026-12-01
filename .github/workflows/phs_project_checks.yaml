@@ -139,7 +139,7 @@ jobs:
       - name: Check renv lockfile status
         run: |
           if (file.exists("renv.lock")) {
-            install.packages("renv", repos = "https://cloud.r-project.org")
+            install.packages(c("renv", "yaml"), repos = "https://cloud.r-project.org")
           
             dependencies <- unique(renv::dependencies()$Package)
             locked <- names(renv::lockfile_read()$Packages)
