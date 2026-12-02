@@ -1,10 +1,35 @@
 repos:
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.16.3
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
     hooks:
       - id: gitleaks
+        # Scan the checked-out files, not an empty staging area in CI.
+        entry: gitleaks dir --redact .
+        always_run: true
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.4.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
     hooks:
       - id: end-of-file-fixer
       - id: trailing-whitespace
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--select, "E4,E7,E9,F,I,S", --fix]
+      - id: ruff-format
+        types_or: [python, pyi]
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: bf6d1792b8bc7f6cc93f10cc27735a4cb0c38e47 # v0.50.1
+    hooks:
+      - id: markdownlint
+  - repo: local
+    hooks:
+      - id: prettier
+        name: Format YAML and JSON
+        entry: prettier --write
+        language: node
+        additional_dependencies: ["prettier@3.6.2"]
+        files: '\.(ya?ml|json)$'

@@ -1,46 +1,52 @@
-import glob
-import os
+from pathlib import Path
 
 import yaml
 
 
-def validate_workflow_references():
-    """Validate that all workflow references exist and have valid syntax."""
+def validate_workflow_references(root: Path) -> list[str]:
+    """Return errors for malformed YAML and invalid local workflow calls."""
     errors = []
+    workflows = root / ".github" / "workflows"
+    for path in sorted(workflows.glob("*.y*ml")):
+        try:
+            workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except yaml.YAMLError as error:
+            errors.append(f"{path.name}: {error}")
+            continue
 
-    # Get all workflow files
-    workflow_files = glob.glob(".github/workflows/*.y*ml")
-    workflow_names = [os.path.basename(f) for f in workflow_files]
+        if not isinstance(workflow, dict):
+            errors.append(f"{path.name}: expected a workflow mapping")
+            continue
 
-    # Check each workflow file
-    for workflow_file in workflow_files:
-        with open(workflow_file, "r") as f:
-            try:
-                workflow = yaml.safe_load(f)
+        jobs = workflow.get("jobs")
+        if not isinstance(jobs, dict):
+            errors.append(f"{path.name}: expected a jobs mapping")
+            continue
 
-                # Check for workflow_call references
-                if workflow.get("jobs"):
-                    for job_id, job in workflow["jobs"].items():
-                        if job.get("uses") and job["uses"].startswith(("./", "$/")):
-                            # Extract the referenced workflow
-                            referenced_workflow = job["uses"].split("/")[-1]
-                            if referenced_workflow not in workflow_names:
-                                errors.append(
-                                    f"In {workflow_file}, job {job_id} references "
-                                    f"non-existent workflow {referenced_workflow}"
-                                )
-            except yaml.YAMLError as e:
-                errors.append(f"Error parsing {workflow_file}: {e}")
+        for job_id, job in jobs.items():
+            if not isinstance(job, dict):
+                errors.append(f"{path.name}: {job_id}: expected a job mapping")
+                continue
+            uses = job.get("uses", "")
+            if not isinstance(uses, str) or not uses.startswith(("./", "$/")):
+                continue
+            target = root / uses[2:]
+            if target.parent != workflows or not target.is_file():
+                errors.append(
+                    f"{path.name}: {job_id}: invalid workflow reference {uses}"
+                )
 
-    # Report errors
-    if errors:
-        print("WORKFLOW VALIDATION ERRORS:")
-        for error in errors:
-            print(f"  - {error}")
-        exit(1)
-    else:
-        print("All workflow references are valid.")
+    return errors
+
+
+def main() -> int:
+    errors = validate_workflow_references(Path.cwd())
+    for error in errors:
+        print(error)
+    if not errors:
+        print("All local workflow references are valid.")
+    return int(bool(errors))
 
 
 if __name__ == "__main__":
-    validate_workflow_references()
+    raise SystemExit(main())
