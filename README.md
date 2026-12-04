@@ -12,6 +12,59 @@ date)](https://img.shields.io/github/v/release/Public-Health-Scotland/actions)](
 
 This repository houses GitHub workflows for the Public Health Scotland (PHS) organisation. It centralises the management of workflows to ensure consistent Continuous Integration (CI) practices across PHS projects.
 
+## Reusable workflows
+
+Choose the workflow that matches the repository:
+
+| Workflow | Intended use |
+| --- | --- |
+| `phs_package_checks.yaml` | Public-facing R packages |
+| `phs_package_checks_internal.yaml` | Internal R packages |
+| `phs_project_checks.yaml` | R projects that are not packages |
+
+Add a workflow under `.github/workflows/` in the consuming repository.
+For example:
+
+```yaml
+name: PHS checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    uses: Public-Health-Scotland/actions/.github/workflows/phs_package_checks.yaml@v3.3.0
+    with:
+      lint: true
+      lint_changed_files_only: true
+      lint_error_on_lint: false
+      style: air
+    secrets: inherit
+```
+
+For internal packages, use `phs_package_checks_internal.yaml` instead.
+Set `run_tests: true` to enable the optional unit tests and coverage.
+For non-package projects, use `phs_project_checks.yaml` and omit the
+package-only `lint` input; project checks always include linting.
+
+### Common options
+
+| Input | Public package | Internal package | Project |
+| --- | --- | --- | --- |
+| `style` | `styler` | `styler` | `air` |
+| `lint` | `false` | `false` | Always on |
+| `lint_changed_files_only` | `true` | `true` | `true` |
+| `lint_error_on_lint` | `false` | `false` | `false` |
+| `limit_parallel` | `false` | `false` | Not applicable |
+| `run_tests` | Not applicable | `false` | Not applicable |
+
+The table shows the defaults in v3.3.0. Both formatters accept the
+`style` input values `styler` and `air`. See the workflow definitions
+for the current inputs and permissions. Pin a release or commit SHA
+appropriate for your repository.
+
 ## Contributing
 
 Guidelines for contributing to the repository. Contributions should be done entirely on GitHub. Follow these steps:
