@@ -22,16 +22,24 @@ Choose the workflow that matches the repository:
 | `phs_package_checks_internal.yaml` | Internal R packages |
 | `phs_project_checks.yaml` | R projects that are not packages |
 
-Add a workflow under `.github/workflows/` in the consuming repository.
-For example:
+Add one of the following workflows under `.github/workflows/` in the
+consuming repository, for example as `phs-checks.yaml`. Each example
+uses v3.3.0 and shows the available configuration options.
+
+### Public-facing R packages
+
+Runs the public package checks, including styling, documentation,
+R CMD check, coverage and pkgdown where applicable. Linting is optional
+and runs on pull requests.
 
 ```yaml
-name: PHS checks
+name: PHS package checks
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -42,17 +50,89 @@ jobs:
   checks:
     uses: Public-Health-Scotland/actions/.github/workflows/phs_package_checks.yaml@v3.3.0
     with:
+      limit_parallel: false
       lint: true
       lint_changed_files_only: true
       lint_error_on_lint: false
       style: air
-    secrets: inherit
+    secrets:
+      PHS_ACTIONS_TOKEN: ${{ secrets.PHS_ACTIONS_TOKEN }}
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 ```
 
-For internal packages, use `phs_package_checks_internal.yaml` instead.
-Set `run_tests: true` to enable the optional unit tests and coverage.
-For non-package projects, use `phs_project_checks.yaml` and omit the
-package-only `lint` input; project checks always include linting.
+### Internal R packages
+
+Runs the internal package checks. Set `run_tests: true` to enable
+unit tests and coverage; otherwise, these are disabled by default.
+
+```yaml
+name: PHS internal package checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  checks:
+    uses: Public-Health-Scotland/actions/.github/workflows/phs_package_checks_internal.yaml@v3.3.0
+    with:
+      limit_parallel: false
+      run_tests: true
+      lint: true
+      lint_changed_files_only: true
+      lint_error_on_lint: false
+      style: air
+    secrets:
+      PHS_ACTIONS_TOKEN: ${{ secrets.PHS_ACTIONS_TOKEN }}
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+```
+
+### Non-package R projects
+
+Checks R, R Markdown and Quarto syntax, checks the `renv.lock` file
+when present, formats code and runs linting. Unlike the package
+workflows, linting is always enabled.
+
+```yaml
+name: PHS project checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  checks:
+    uses: Public-Health-Scotland/actions/.github/workflows/phs_project_checks.yaml@v3.3.0
+    with:
+      lint_changed_files_only: true
+      lint_error_on_lint: false
+      style: air
+    secrets:
+      PHS_ACTIONS_TOKEN: ${{ secrets.PHS_ACTIONS_TOKEN }}
+```
+
+The permissions above allow the workflows to write formatting and
+documentation changes and, for packages, update commit statuses.
+GitHub may restrict write permissions on pull requests from forks.
+
+Both named secrets are optional. `PHS_ACTIONS_TOKEN` can be configured
+for automated commits when the default GitHub token is insufficient,
+and `CODECOV_TOKEN` is used for package coverage uploads. Omit any
+secret mappings that are not needed. The caller must still grant
+the workflow permissions shown above.
 
 ### Common options
 
