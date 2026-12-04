@@ -33,6 +33,11 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: write
+
 jobs:
   checks:
     uses: Public-Health-Scotland/actions/.github/workflows/phs_package_checks.yaml@v3.3.0
