@@ -33,7 +33,7 @@ on:
         type: string
         default: styler
         description: "Use styler or air to format R code; Air still uses Styler for R Markdown when needed"
-        
+
     secrets:
       PHS_ACTIONS_TOKEN:
         required: false
@@ -69,7 +69,7 @@ jobs:
               description: 'Package checks in progress',
               context: 'PHS Package Checks'
             });
-            
+
   Style:
     needs: [init]
     uses: $/.github/workflows/phs_style.yaml
@@ -83,7 +83,7 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-style-${{ github.ref }}
       cancel-in-progress: true
-      
+
   Document:
     needs: [Style]
     uses: $/.github/workflows/phs_document.yaml
@@ -95,7 +95,7 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-document-${{ github.ref }}
       cancel-in-progress: true
-      
+
   lint:
     needs: [Style]
     if: ${{ inputs.lint && github.event_name == 'pull_request' }}
@@ -106,7 +106,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      
+
   R-CMD-check-core:
     needs: [Document]
     uses: $/.github/workflows/phs_R-CMD-check-core.yaml
@@ -116,7 +116,7 @@ jobs:
       args: ${{ inputs.run_tests &&
         'c("--no-manual", "--as-cran", "--no-examples")' ||
         'c("--no-manual", "--ignore-vignettes", "--no-tests", "--no-examples")'
-        }}      
+        }}
       build_args: 'c("--no-manual", "--no-build-vignettes")'
       error-on: '"error"'
     concurrency:
@@ -149,7 +149,7 @@ jobs:
     uses: $/.github/workflows/phs_pkgdown.yaml
     permissions:
       contents: write
-      
+
   # Final job to update status
   finalize:
     needs:

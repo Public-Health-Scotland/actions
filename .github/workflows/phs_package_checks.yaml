@@ -80,7 +80,7 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-style-${{ github.ref }}
       cancel-in-progress: true
-      
+
   Document:
     needs: [Style]
     uses: $/.github/workflows/phs_document.yaml
@@ -92,7 +92,7 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-document-${{ github.ref }}
       cancel-in-progress: true
-      
+
   Build_README:
     needs: [Document]
     uses: $/.github/workflows/phs_build_readme.yaml
@@ -104,7 +104,7 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-build-readme-${{ github.ref }}
       cancel-in-progress: true
-      
+
   R-CMD-check-core:
     needs: [Document]
     uses: $/.github/workflows/phs_R-CMD-check-core.yaml
@@ -113,7 +113,7 @@ jobs:
     concurrency:
       group: ${{ inputs.limit_parallel == false && format('r-cmd-check-{0}-{1}', github.workflow, github.run_id) || 'phs-core-check-queue' }}
       cancel-in-progress: false
-      
+
   R-CMD-check-extended:
     needs: [Document]
     if: ${{ !github.event.pull_request.draft }}
@@ -123,7 +123,7 @@ jobs:
     concurrency:
       group: ${{ inputs.limit_parallel == false && format('r-cmd-check-{0}-{1}', github.workflow, github.run_id) || 'package-checks-queue' }}
       cancel-in-progress: false
-      
+
   test-coverage:
     needs: [Document]
     uses: $/.github/workflows/phs_test_coverage.yaml
@@ -134,7 +134,7 @@ jobs:
     concurrency:
       group: ${{ inputs.limit_parallel == false && format('test-coverage-{0}-{1}', github.workflow, github.run_id) || 'package-checks-queue' }}
       cancel-in-progress: false
-      
+
   lint:
     needs: [Style]
     if: ${{ inputs.lint && github.event_name == 'pull_request' }}
@@ -145,7 +145,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      
+
   pkgdown:
     needs:
       - Document
@@ -157,7 +157,7 @@ jobs:
     uses: $/.github/workflows/phs_pkgdown.yaml
     permissions:
       contents: write
-      
+
   # Final job to update status
   finalize:
     needs:
