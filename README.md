@@ -171,8 +171,8 @@ linting and select Air for package formatting.
 - `lint_error_on_lint`: set to `true` to fail the lint job when lint
   issues are found.
 - `limit_parallel`: set to `true` to use shared concurrency groups for
-  package-check jobs and limit the core R CMD check matrix to three
-  simultaneous jobs.
+  package-check jobs. This does not set a maximum parallelism for
+  the R CMD check matrix.
 - `run_tests`: enable unit tests and coverage for internal packages.
 
 Pin a release or commit SHA appropriate for your repository. See the
