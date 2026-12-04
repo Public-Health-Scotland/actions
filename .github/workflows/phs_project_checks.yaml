@@ -88,30 +88,47 @@ jobs:
             gsub(",", "%2C", x, fixed = TRUE)
           }
 
-          # Purl removes prose and chunk boundaries. Match the offending line
-          # and adjacent code to the original document when unambiguous.
+          # Only map lines from ordinary, unindented fenced R chunks.
+          # Require the entire non-blank code sequence to match exactly.
           source_line <- function(source, code, line) {
-            if (line < 1L || line > length(code)) return(NA_integer_)
-            if (!nzchar(trimws(code[line]))) return(NA_integer_)
+            code_lines <- which(nzchar(trimws(code)))
+            if (!line %in% code_lines) return(NA_integer_)
 
-            candidates <- which(source == code[line])
-            if (length(candidates) == 1L) return(candidates)
+            fence <- ""
+            in_r <- FALSE
+            source_lines <- integer()
 
-            matches <- integer()
-            for (offset in c(-1L, 1L)) {
-              if (line + offset < 1L || line + offset > length(code)) next
-              if (!nzchar(trimws(code[line + offset]))) next
-
-              nearby <- candidates[
-                candidates + offset >= 1L &
-                  candidates + offset <= length(source)
-              ]
-              matches <- union(
-                matches,
-                nearby[source[nearby + offset] == code[line + offset]]
-              )
+            for (i in seq_along(source)) {
+              if (!nzchar(fence)) {
+                # Nested or indented fences may be transformed by purl.
+                if (grepl("^[ \t>]+(`{3,}|~{3,})", source[i])) {
+                  return(NA_integer_)
+                }
+                opening <- regmatches(
+                  source[i],
+                  regexec("^(`{3,}|~{3,})(.*)$", source[i])
+                )[[1]]
+                if (length(opening)) {
+                  fence <- opening[2]
+                  in_r <- grepl("^\\{r([ \t,].*)?\\}[ \t]*$", opening[3])
+                }
+              } else if (grepl(
+                paste0("^", fence, substr(fence, 1L, 1L), "*[ \t]*$"),
+                source[i]
+              )) {
+                fence <- ""
+                in_r <- FALSE
+              } else if (in_r && nzchar(trimws(source[i]))) {
+                source_lines <- c(source_lines, i)
+              }
             }
-            if (length(matches) == 1L) matches else NA_integer_
+
+            if (nzchar(fence) ||
+                !identical(source[source_lines], code[code_lines])) {
+              return(NA_integer_)
+            }
+
+            source_lines[match(line, code_lines)]
           }
 
           errors <- FALSE
