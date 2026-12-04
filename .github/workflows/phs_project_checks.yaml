@@ -76,27 +76,103 @@ jobs:
             value = TRUE
           )
 
+          # GitHub workflow commands require escaping, including multiline errors.
+          escape_data <- function(x) {
+            x <- gsub("%", "%25", x, fixed = TRUE)
+            x <- gsub("\r", "%0D", x, fixed = TRUE)
+            gsub("\n", "%0A", x, fixed = TRUE)
+          }
+
+          escape_property <- function(x) {
+            x <- gsub(":", "%3A", escape_data(x), fixed = TRUE)
+            gsub(",", "%2C", x, fixed = TRUE)
+          }
+
+          # Purl removes prose and chunk boundaries. Match the offending line
+          # and adjacent code to the original document when unambiguous.
+          source_line <- function(source, code, line) {
+            if (line < 1L || line > length(code)) return(NA_integer_)
+            if (!nzchar(trimws(code[line]))) return(NA_integer_)
+
+            candidates <- which(source == code[line])
+            if (length(candidates) == 1L) return(candidates)
+
+            matches <- integer()
+            for (offset in c(-1L, 1L)) {
+              if (line + offset < 1L || line + offset > length(code)) next
+              if (!nzchar(trimws(code[line + offset]))) next
+
+              nearby <- candidates[
+                candidates + offset >= 1L &
+                  candidates + offset <= length(source)
+              ]
+              matches <- union(
+                matches,
+                nearby[source[nearby + offset] == code[line + offset]]
+              )
+            }
+            if (length(matches) == 1L) matches else NA_integer_
+          }
+
           errors <- FALSE
 
           for (s in scripts) {
+            parsed <- s
             tryCatch(
               {
-                if (tolower(tools::file_ext(s)) == "r") {
-                  parse(file = s)
-                } else {
-                  parse(file = knitr::purl(
+                if (tolower(tools::file_ext(s)) != "r") {
+                  parsed <- knitr::purl(
                     s,
                     output = tempfile(fileext = ".R"),
                     documentation = 0,
                     quiet = TRUE
-                  ))
+                  )
                 }
+                parse(file = parsed)
               },
               error = function(e) {
-                cat(sprintf("::error file=%s::%s\n", s, e$message))
+                message <- conditionMessage(e)
+                location <- paste0("file=", escape_property(s))
+
+                # R parse errors begin with filename:line:column.
+                if (startsWith(message, paste0(parsed, ":"))) {
+                  details <- substring(message, nchar(parsed) + 2L)
+                  position <- regmatches(
+                    details,
+                    regexec("^([0-9]+):([0-9]+): ([^\n]*)", details)
+                  )[[1]]
+
+                  if (length(position)) {
+                    line <- as.integer(position[2])
+                    column <- as.integer(position[3])
+                    original_line <- line
+
+                    if (!identical(parsed, s)) {
+                      original_line <- source_line(
+                        readLines(s, warn = FALSE, encoding = "UTF-8"),
+                        readLines(parsed, warn = FALSE, encoding = "UTF-8"),
+                        line
+                      )
+                      message <- sprintf(
+                        "R syntax error in extracted code (line %d, column %d): %s",
+                        line, column, position[4]
+                      )
+                    }
+
+                    if (!is.na(original_line) && original_line > 0L) {
+                      location <- paste0(location, ",line=", original_line)
+                      if (column > 0L) {
+                        location <- paste0(location, ",col=", column)
+                      }
+                    }
+                  }
+                }
+
+                cat(sprintf("::error %s::%s\n", location, escape_data(message)))
                 errors <<- TRUE
               }
             )
+            if (!identical(parsed, s)) unlink(parsed)
           }
 
           if (errors) stop("Syntax errors detected in project scripts.")
