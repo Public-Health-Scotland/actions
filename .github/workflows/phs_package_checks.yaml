@@ -7,33 +7,35 @@ on:
         required: false
         type: boolean
         default: false
-        description: "Limit concurrent jobs in general and specifically limit R-CMD-check to 3 in parallel (default: false)"
+        description: "Use shared concurrency groups across runs for R CMD check and coverage jobs; does not cap matrix parallelism"
       lint:
         required: false
         type: boolean
         default: false
-        description: "Lint the package using lintr"
+        description: "Run lintr on pull requests"
       lint_changed_files_only:
         required: false
         type: boolean
         default: true
-        description: "By default, only files changed in the PR will be linted; if you want to lint all files, set this to false"
+        description: "Restrict linting on pull requests to changed files; false lints all eligible files"
       lint_error_on_lint:
         required: false
         type: boolean
         default: false
-        description: "Fail the lint job when lint issues are found"
+        description: "Fail the lint job if lint issues are found; false reports issues without failing for lint findings"
       style:
         required: false
         type: string
         default: styler
-        description: "Code formatter to use: styler or air"
+        description: "Use styler or air to format R code; Air still uses Styler for R Markdown when needed"
 
     secrets:
       PHS_ACTIONS_TOKEN:
         required: false
+        description: "Token for dependency access and automated commits or pull requests; defaults to the GitHub token"
       CODECOV_TOKEN:
         required: false
+        description: "Token for uploading test coverage to Codecov; supply it when authentication is required"
 
 name: phs_package_checks.yaml
 
@@ -78,7 +80,7 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-style-${{ github.ref }}
       cancel-in-progress: true
-      
+
   Document:
     needs: [Style]
     uses: $/.github/workflows/phs_document.yaml
@@ -90,7 +92,7 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-document-${{ github.ref }}
       cancel-in-progress: true
-      
+
   Build_README:
     needs: [Document]
     uses: $/.github/workflows/phs_build_readme.yaml
@@ -102,7 +104,7 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-build-readme-${{ github.ref }}
       cancel-in-progress: true
-      
+
   R-CMD-check-core:
     needs: [Document]
     uses: $/.github/workflows/phs_R-CMD-check-core.yaml
@@ -111,7 +113,7 @@ jobs:
     concurrency:
       group: ${{ inputs.limit_parallel == false && format('r-cmd-check-{0}-{1}', github.workflow, github.run_id) || 'phs-core-check-queue' }}
       cancel-in-progress: false
-      
+
   R-CMD-check-extended:
     needs: [Document]
     if: ${{ !github.event.pull_request.draft }}
@@ -121,7 +123,7 @@ jobs:
     concurrency:
       group: ${{ inputs.limit_parallel == false && format('r-cmd-check-{0}-{1}', github.workflow, github.run_id) || 'package-checks-queue' }}
       cancel-in-progress: false
-      
+
   test-coverage:
     needs: [Document]
     uses: $/.github/workflows/phs_test_coverage.yaml
@@ -132,7 +134,7 @@ jobs:
     concurrency:
       group: ${{ inputs.limit_parallel == false && format('test-coverage-{0}-{1}', github.workflow, github.run_id) || 'package-checks-queue' }}
       cancel-in-progress: false
-      
+
   lint:
     needs: [Style]
     if: ${{ inputs.lint && github.event_name == 'pull_request' }}
@@ -143,7 +145,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      
+
   pkgdown:
     needs:
       - Document
@@ -155,7 +157,7 @@ jobs:
     uses: $/.github/workflows/phs_pkgdown.yaml
     permissions:
       contents: write
-      
+
   # Final job to update status
   finalize:
     needs:
