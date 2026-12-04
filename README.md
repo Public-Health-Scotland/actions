@@ -24,13 +24,20 @@ Choose the workflow that matches the repository:
 
 Add one of the following workflows under `.github/workflows/` in the
 consuming repository, for example as `phs-checks.yaml`. Each example
-uses v3.3.0 and shows the available configuration options.
+uses v3.3.0 and shows the available configuration options. You can omit
+`with` to use the workflow defaults. The other reusable workflows in
+this repository are building blocks called by these three entry points.
+
+The examples run on pull requests, pushes to `main` and manual runs.
+If your default branch is `master`, change the push branch accordingly.
 
 ### Public-facing R packages
 
 Runs the public package checks, including styling, documentation,
-R CMD check, coverage and pkgdown where applicable. Linting is optional
-and runs on pull requests.
+R CMD check, coverage and pkgdown where applicable. Extended checks
+are skipped on draft pull requests. Linting is optional and runs on
+pull requests; pkgdown deployment runs after successful checks on
+`main` or `master` on pushes and manual runs.
 
 ```yaml
 name: PHS package checks
@@ -64,6 +71,9 @@ jobs:
 
 Runs the internal package checks. Set `run_tests: true` to enable
 unit tests and coverage; otherwise, these are disabled by default.
+The example enables both. For packages with tests that cannot run in
+GitHub Actions, omit `run_tests` or set it to `false`. Internal packages
+also skip examples during R CMD check.
 
 ```yaml
 name: PHS internal package checks
@@ -98,7 +108,8 @@ jobs:
 
 Checks R, R Markdown and Quarto syntax, checks the `renv.lock` file
 when present, formats code and runs linting. Unlike the package
-workflows, linting is always enabled.
+workflows, linting is always enabled. It checks changed files on pull
+requests by default and all eligible files on pushes and manual runs.
 
 ```yaml
 name: PHS project checks
@@ -128,11 +139,17 @@ The permissions above allow the workflows to write formatting and
 documentation changes and, for packages, update commit statuses.
 GitHub may restrict write permissions on pull requests from forks.
 
-Both named secrets are optional. `PHS_ACTIONS_TOKEN` can be configured
-for automated commits when the default GitHub token is insufficient,
-and `CODECOV_TOKEN` is used for package coverage uploads. Omit any
-secret mappings that are not needed. The caller must still grant
-the workflow permissions shown above.
+Both named secrets are optional inputs. `PHS_ACTIONS_TOKEN` can be
+configured for automated commits when the default GitHub token is
+insufficient. `CODECOV_TOKEN` is used for package coverage uploads;
+configure it where Codecov requires authentication. An upload error
+fails CI on pushes and manual runs, and on pull requests when the
+Codecov token is supplied. Internal packages with `run_tests: false`
+do not run the coverage workflow.
+
+Omit secret mappings that are not needed. The caller must still grant
+the workflow permissions shown above. GitHub does not normally pass
+repository secrets to workflows triggered by pull requests from forks.
 
 ### Common options
 
@@ -153,7 +170,9 @@ linting and select Air for package formatting.
   rather than only changed files on pull requests.
 - `lint_error_on_lint`: set to `true` to fail the lint job when lint
   issues are found.
-- `limit_parallel`: set to `true` to restrict parallel package-check jobs.
+- `limit_parallel`: set to `true` to use shared concurrency groups for
+  package-check jobs and limit the core R CMD check matrix to three
+  simultaneous jobs.
 - `run_tests`: enable unit tests and coverage for internal packages.
 
 Pin a release or commit SHA appropriate for your repository. See the
