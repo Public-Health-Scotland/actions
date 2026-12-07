@@ -57,11 +57,12 @@ jobs:
         with:
           packages: ${{ inputs.package && 'deps::., local::., any::sessioninfo' || 'any::sessioninfo' }}
           extra-packages: |
-            any::gh
-            any::lintr
             any::cyclocomp
-            any::purrr
+            any::gh
             any::lifecycle
+            any::lintr
+            any::purrr
+            any::tidyverse
           needs: check
           dependencies: ${{ inputs.package && '"all"' || '"hard"' }}
           cache: always
