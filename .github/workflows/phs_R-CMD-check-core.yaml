@@ -5,17 +5,17 @@ on:
         required: false
         type: string
         default: 'c("--no-manual", "--as-cran")'
-        description: "Arguments passed to the args parameter of rcmdcheck (must be an R expression)"
+        description: "R expression returning a character vector of arguments for R CMD check"
       build_args:
         required: false
         type: string
         default: 'c("--no-manual")'
-        description: "Arguments passed to the build_args parameter of rcmdcheck (must be an R expression)"
+        description: "R expression returning a character vector of arguments for R CMD build"
       error-on:
         required: false
         type: string
         default: '"warning"'
-        description: "Check failure threshold passed to rcmdcheck (quoted R string)"
+        description: "R string expression setting the check failure threshold (never, error, warning or note)"
 
 name: R-CMD-check-core.yaml
 
@@ -49,25 +49,25 @@ jobs:
         with:
           egress-policy: audit
 
-      - name: Install system dependencies 
+      - name: Install system dependencies
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git qpdf curl jq wget sudo
-          
+
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          
+
       - name: Set up Pandoc
         uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
-        
+
       - name: Install dependencies
         uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
           extra-packages: any::rcmdcheck
           needs: check
-          
+
       - name: Run R-CMD-check
         uses: r-lib/actions/check-r-package@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:

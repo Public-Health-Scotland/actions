@@ -5,19 +5,20 @@ on:
     secrets:
       PHS_ACTIONS_TOKEN:
         required: false
+        description: "Token for dependency access and automated commits or pull requests; defaults to the GitHub token"
     inputs:
       lint_changed_files_only:
-        description: "Only lint changed files in PRs"
+        description: "Restrict linting on pull requests to changed files; false lints all eligible files"
         required: false
         type: boolean
         default: true
       lint_error_on_lint:
-        description: "Fail the lint job when lint issues are found"
+        description: "Fail the lint job if lint issues are found; false reports issues without failing for lint findings"
         required: false
         type: boolean
         default: false
       style:
-        description: "Code formatter to use: styler or air"
+        description: "Use styler or air to format R code; Air still uses Styler for R Markdown when needed"
         required: false
         type: string
         default: air
