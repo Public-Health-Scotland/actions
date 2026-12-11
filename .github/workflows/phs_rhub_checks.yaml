@@ -8,6 +8,9 @@
 
 name: R-hub
 
+permissions:
+  contents: read
+
 on:
   workflow_call:
     inputs:
