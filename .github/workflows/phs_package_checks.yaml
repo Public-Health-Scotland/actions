@@ -135,7 +135,7 @@ jobs:
       cancel-in-progress: false
 
   R-CMD-check-rhub:
-    needs: [R-CMD-check-core]
+    needs: [Document]
     if: ${{ inputs.rhub && !github.event.pull_request.draft }}
     uses: $/.github/workflows/phs_rhub_checks.yaml
     with:
