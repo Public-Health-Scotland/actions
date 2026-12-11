@@ -19,7 +19,6 @@ on:
         default: "gcc-asan, clang-ubsan, m1-san, valgrind, rchk"
 
 jobs:
-
   setup:
     runs-on: ubuntu-latest
     outputs:
