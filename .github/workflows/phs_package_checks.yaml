@@ -28,6 +28,16 @@ on:
         type: string
         default: styler
         description: "Use styler or air to format R code; Air still uses Styler for R Markdown when needed"
+      rhub:
+        required: false
+        type: boolean
+        default: false
+        description: "Run R-hub checks for compiled code after successful core R CMD checks, excluding draft pull requests"
+      rhub_config:
+        required: false
+        type: string
+        default: "gcc-asan, clang-ubsan, m1-san, valgrind, rchk"
+        description: "Comma-separated list of R-hub platforms to run when rhub is enabled"
 
     secrets:
       PHS_ACTIONS_TOKEN:
@@ -124,6 +134,15 @@ jobs:
       group: ${{ inputs.limit_parallel == false && format('r-cmd-check-{0}-{1}', github.workflow, github.run_id) || 'package-checks-queue' }}
       cancel-in-progress: false
 
+  R-CMD-check-rhub:
+    needs: [R-CMD-check-core]
+    if: ${{ inputs.rhub && !github.event.pull_request.draft }}
+    uses: $/.github/workflows/phs_rhub_checks.yaml
+    with:
+      config: ${{ inputs.rhub_config }}
+    permissions:
+      contents: read
+
   test-coverage:
     needs: [Document]
     uses: $/.github/workflows/phs_test_coverage.yaml
@@ -152,8 +171,19 @@ jobs:
       - Build_README
       - R-CMD-check-core
       - R-CMD-check-extended
+      - R-CMD-check-rhub
       - test-coverage
-    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref_name == 'main' || github.ref_name == 'master') }}
+    if: |
+      !cancelled() &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref_name == 'main' || github.ref_name == 'master') &&
+      needs.Document.result == 'success' &&
+      needs.Build_README.result == 'success' &&
+      needs.R-CMD-check-core.result == 'success' &&
+      needs.R-CMD-check-extended.result == 'success' &&
+      (needs.R-CMD-check-rhub.result == 'success' ||
+       needs.R-CMD-check-rhub.result == 'skipped') &&
+      needs.test-coverage.result == 'success'
     uses: $/.github/workflows/phs_pkgdown.yaml
     permissions:
       contents: write
@@ -166,6 +196,7 @@ jobs:
       - Build_README
       - R-CMD-check-core
       - R-CMD-check-extended
+      - R-CMD-check-rhub
       - test-coverage
       - lint
       - pkgdown
@@ -189,6 +220,8 @@ jobs:
                        needs.R-CMD-check-core.result == 'success' &&
                        (needs.R-CMD-check-extended.result == 'success' ||
                         needs.R-CMD-check-extended.result == 'skipped') &&
+                       (needs.R-CMD-check-rhub.result == 'success' ||
+                        needs.R-CMD-check-rhub.result == 'skipped') &&
                        needs.test-coverage.result == 'success' &&
                        (needs.lint.result == 'success' ||
                         needs.lint.result == 'skipped') &&
