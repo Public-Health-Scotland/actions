@@ -16,7 +16,7 @@ on:
     inputs:
       config:
         type: string
-        default: 'gcc-asan, clang-ubsan, m1-san, valgrind, rchk'
+        default: "gcc-asan, clang-ubsan, m1-san, valgrind, rchk"
 
 jobs:
 
@@ -27,11 +27,11 @@ jobs:
       platforms: ${{ steps.rhub-setup.outputs.platforms }}
 
     steps:
-    # NO NEED TO CHECKOUT HERE
-    - uses: r-hub/actions/setup@b615722f07e2d920c31552d54d350d5e60ac43f6 # v1.8.3
-      with:
-        config: ${{ inputs.config }}
-      id: rhub-setup
+      # NO NEED TO CHECKOUT HERE
+      - uses: r-hub/actions/setup@b615722f07e2d920c31552d54d350d5e60ac43f6 # v1.8.3
+        with:
+          config: ${{ inputs.config }}
+        id: rhub-setup
 
   linux-containers:
     needs: setup
