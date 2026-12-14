@@ -24,7 +24,7 @@ Choose the workflow that matches the repository:
 
 Add one of the following workflows under `.github/workflows/` in the
 consuming repository, for example as `phs-checks.yaml`. Each example
-uses v3.3.0 and shows the available configuration options. You can omit
+uses v3.4.0 and shows the available configuration options. You can omit
 `with` to use the workflow defaults. The other reusable workflows in
 this repository are building blocks called by these three entry points.
 
@@ -36,8 +36,10 @@ If your default branch is `master`, change the push branch accordingly.
 Runs the public package checks, including styling, documentation,
 R CMD check, coverage and pkgdown where applicable. Extended checks
 are skipped on draft pull requests. Linting is optional and runs on
-pull requests; pkgdown deployment runs after successful checks on
-`main` or `master` on pushes and manual runs.
+pull requests only; pkgdown deployment runs after successful checks on
+`main` or `master` on pushes and manual runs. R-hub checks are 
+disabled by default but should be enabled to check compiled (C++)
+code.
 
 ```yaml
 name: PHS package checks
@@ -55,13 +57,15 @@ permissions:
 
 jobs:
   checks:
-    uses: Public-Health-Scotland/actions/.github/workflows/phs_package_checks.yaml@v3.3.0
+    uses: Public-Health-Scotland/actions/.github/workflows/phs_package_checks.yaml@v3.4.0
     with:
       limit_parallel: false
       lint: true
       lint_changed_files_only: true
       lint_error_on_lint: false
       style: air
+      rhub: false
+      rhub_config: "gcc-asan, clang-ubsan, m1-san, valgrind, rchk"
     secrets:
       PHS_ACTIONS_TOKEN: ${{ secrets.PHS_ACTIONS_TOKEN }}
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -91,7 +95,7 @@ permissions:
 
 jobs:
   checks:
-    uses: Public-Health-Scotland/actions/.github/workflows/phs_package_checks_internal.yaml@v3.3.0
+    uses: Public-Health-Scotland/actions/.github/workflows/phs_package_checks_internal.yaml@v3.4.0
     with:
       limit_parallel: false
       run_tests: true
@@ -126,7 +130,7 @@ permissions:
 
 jobs:
   checks:
-    uses: Public-Health-Scotland/actions/.github/workflows/phs_project_checks.yaml@v3.3.0
+    uses: Public-Health-Scotland/actions/.github/workflows/phs_project_checks.yaml@v3.4.0
     with:
       lint_changed_files_only: true
       lint_error_on_lint: false
@@ -162,7 +166,7 @@ repository secrets to workflows triggered by pull requests from forks.
 | `limit_parallel` | `false` | `false` | Not applicable |
 | `run_tests` | Not applicable | `false` | Not applicable |
 
-The table shows the defaults in v3.3.0. The examples enable optional
+The table shows the defaults in v3.4.0. The examples enable optional
 linting and select Air for package formatting.
 
 - `style`: choose `styler` or `air` for automatic R code formatting.
