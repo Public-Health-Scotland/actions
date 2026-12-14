@@ -74,6 +74,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-pre-commit-${{ hashFiles('.pre-commit-config.yaml', '.github/scripts/requirements.txt') }}
 
       - name: Run pre-commit checks
+        id: pre-commit
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           EVENT_NAME: ${{ github.event_name }}
@@ -84,3 +85,13 @@ jobs:
           else
             pre-commit run --from-ref "$BASE_SHA" --to-ref HEAD --show-diff-on-failure
           fi
+
+      - uses: pre-commit-ci/lite-action@062bca0919bc9d6e66755cc05074b70c77e111fc # v1.2.0
+        if: >-
+          ${{
+            failure() &&
+            github.event_name == 'pull_request' &&
+            steps.pre-commit.outcome == 'failure'
+          }}
+        with:
+          msg: "style: apply pre-commit fixes"
