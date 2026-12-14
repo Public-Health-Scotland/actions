@@ -37,7 +37,7 @@ Runs the public package checks, including styling, documentation,
 R CMD check, coverage and pkgdown where applicable. Extended checks
 are skipped on draft pull requests. Linting is optional and runs on
 pull requests only; pkgdown deployment runs after successful checks on
-`main` or `master` on pushes and manual runs. R-hub checks are 
+`main` or `master` on pushes and manual runs. R-hub checks are
 disabled by default but should be enabled to check compiled (C++)
 code.
 
